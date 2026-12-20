@@ -1,0 +1,888 @@
+% =====================================================================
+% ĐỒ ÁN: Quy trình xử lý và phân tích dữ liệu bán hàng trên Databricks
+% Biên dịch bằng XeLaTeX hoặc LuaLaTeX (Overleaf: Menu > Compiler > XeLaTeX)
+% Muốn giảm thêm số trang: bỏ dấu % ở 2 dòng sau để các chương không bắt đầu trang mới.
+% (cần thêm \usepackage{etoolbox} và dòng \patchcmd bên dưới trong phần khai báo gói)
+% Chạy 2 lần để mục lục, danh sách bảng/hình cập nhật đúng.
+% Các chỗ màu đỏ dạng [..] là số liệu/thông tin bạn cần điền.
+% Ảnh đặt trong thư mục hinh/ (nếu chưa có, khung trống sẽ hiện thay thế).
+% =====================================================================
+\documentclass[11pt,a4paper]{report}
+
+\usepackage{fontspec}          % Latin Modern mặc định, hỗ trợ tiếng Việt
+\usepackage{amsmath,amssymb}
+\usepackage[a4paper,left=2.8cm,right=2.2cm,top=2.3cm,bottom=2.3cm]{geometry}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{setspace}
+\usepackage{titlesec}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+\usepackage{mdframed}
+\usepackage{float}
+
+
+
+% ---------- Tên tiếng Việt cho các thành phần tự động ----------
+\renewcommand{\chaptername}{Chương}
+\renewcommand{\contentsname}{Mục lục}
+\renewcommand{\listtablename}{Danh sách bảng}
+\renewcommand{\listfigurename}{Danh sách hình vẽ}
+\renewcommand{\tablename}{Bảng}
+\renewcommand{\figurename}{Hình}
+\renewcommand{\bibname}{Tài liệu tham khảo}
+\renewcommand{\appendixname}{Phụ lục}
+
+% ---------- Định dạng ----------
+\setstretch{1.1}
+\setlength{\parindent}{1.2cm}
+\setlength{\parskip}{3pt}
+\setlist{itemsep=2pt,topsep=3pt}
+\captionsetup{font=small,labelsep=colon}
+\titleformat{\chapter}[display]{\bfseries\huge}{\chaptertitlename\ \thechapter}{18pt}{\huge}
+\titlespacing*{\chapter}{0pt}{-30pt}{18pt}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\lstset{basicstyle=\ttfamily\footnotesize,breaklines=true,frame=single,
+  columns=fullflexible,keepspaces=true,showstringspaces=false,
+  backgroundcolor=\color{black!3},xleftmargin=0.3cm,xrightmargin=0.2cm}
+
+% ---------- Macro tiện ích ----------
+\newcommand{\dien}[1]{\textcolor{red}{[#1]}}           % chỗ cần điền
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}         % tên bảng/cột/lệnh
+\newcommand{\hinh}[3]{%                                  % \hinh{tệp}{chú thích}{nhãn}
+  \begin{figure}[htbp]\centering
+  \IfFileExists{hinh/#1}{\includegraphics[width=0.92\textwidth]{hinh/#1}}%
+  {\fbox{\parbox{0.8\textwidth}{\centering\vspace{0.8cm}\dien{Chèn ảnh: #1}\vspace{0.8cm}}}}%
+  \caption{#2}\label{#3}\end{figure}}
+\newcommand{\quansat}{\par\noindent\textbf{Quan sát.} }
+\newcommand{\ynghia}{\par\noindent\textbf{Ý nghĩa.} }
+\newcommand{\hanhdong}{\par\noindent\textbf{Hành động.} }
+
+% ---------- Thông tin trang bìa (điền vào đây) ----------
+\newcommand{\sodoan}{\dien{số}}
+\newcommand{\tensinhvien}{\dien{Họ và tên}}
+\newcommand{\mssv}{\dien{Mã số sinh viên}}
+\newcommand{\lop}{\dien{Lớp}}
+\newcommand{\gvhd}{\dien{Học hàm, học vị và tên giảng viên}}
+
+\begin{document}
+	
+	% Trang bìa
+	\begin{titlepage}
+		\newgeometry{top=1cm, bottom=1cm, left=1.5cm, right=1.5cm}
+		\pagestyle{empty} % Không hiển thị số trang cho trang bìa
+		\begin{mdframed}[
+			linewidth=1pt,
+			linecolor=black,
+			innerleftmargin=1.5cm,
+			innerrightmargin=1.5cm,
+			innertopmargin=1.5cm,
+			innerbottommargin=1.5cm,
+			outermargin=0.5cm
+			]
+			\centering
+			\rmfamily
+			\large
+			
+			{\Large\bfseries BỘ GIÁO DỤC VÀ ĐÀO TẠO} \\[0.3cm]
+			{\Large\bfseries TRƯỜNG ĐẠI HỌC QUY NHƠN} \\[0.4cm]
+			{\rule{7cm}{0.3mm}}
+			\vspace{0.8cm}
+			
+			\begin{figure}[H] % Sử dụng [H] cần gói float, bạn đã có
+				\centering
+				\includegraphics[width=0.35\textwidth]{hinh/logo.png} % Đảm bảo file logo.png nằm trong ./images/ hoặc đường dẫn đúng
+			\end{figure}
+			\vspace{0.4cm}
+{\Large\bfseries ĐỒ ÁN 2\par}
+\vspace{1.5cm}
+{\Large\bfseries XÂY DỰNG QUY TRÌNH XỬ LÝ VÀ PHÂN TÍCH DỮ LIỆU BÁN HÀNG, HÀNH VI KHÁCH HÀNG TRÊN NỀN TẢNG DATABRICKS\par}
+\vspace{0.8cm}
+{\normalsize\itshape Dựa trên bộ dữ liệu Online Retail II\par}
+\vfill
+\begin{flushleft}
+\hspace{2.2cm}\begin{minipage}{0.8\textwidth}
+\setstretch{2.5}
+Sinh viên thực hiện: Trương Nhật Vỹ\par
+Mã số sinh viên: 4651140012\par
+Lớp: Toán Ứng Dụng K46\par
+Giảng viên hướng dẫn: TS.Cao Tấn Bình
+\end{minipage}
+\end{flushleft}
+\vspace{1cm}
+{\small Gia Lai, ngày 19 tháng 12 năm 2026\par}
+\end{mdframed}
+\end{titlepage}
+
+% ====================== MỤC LỤC, DANH SÁCH BẢNG, HÌNH =================
+\pagenumbering{roman}
+\tableofcontents
+\clearpage
+\listoftables
+\clearpage
+\listoffigures
+\clearpage
+\pagenumbering{arabic}
+\chapter{Giới thiệu Trung tâm kinh tế -- Kế toán CEA}
+\section{Giới thiệu Trung tâm Kinh tế -- Kế toán CEA}
+
+Trung tâm Kinh tế -- Kế toán CEA trực thuộc Trường Đại học Quy Nhơn là đơn vị hỗ trợ đào tạo, hướng dẫn và tạo điều kiện cho sinh viên tiếp cận với kiến thức chuyên môn cũng như vận dụng các kiến thức đã học vào thực tiễn. Trung tâm đóng vai trò kết nối giữa hoạt động đào tạo và thực hành, góp phần giúp sinh viên nâng cao năng lực chuyên môn, kỹ năng nghiên cứu và khả năng giải quyết các vấn đề thực tế liên quan đến kế toán, phân tích dữ liệu.
+
+Trong quá trình thực hiện đồ án với đề tài 
+\textbf{``Xây dựng quy trình xử lý và phân tích dữ liệu bán hàng, hành vi khách hàng trên nền tảng Databricks''}, 
+em đã nhận được sự hướng dẫn và hỗ trợ từ Trung tâm Kinh tế -- Kế toán CEA. Thông qua quá trình này, em có cơ hội tìm hiểu và thực hành các kỹ thuật thu thập, xử lý, làm sạch, tổ chức và phân tích dữ liệu trên nền tảng Databricks. Đồng thời, em cũng được tiếp cận với quy trình xây dựng hệ thống dữ liệu theo các tầng kiến trúc, từ đó vận dụng kiến thức về cơ sở dữ liệu, SQL, Python và phân tích dữ liệu vào việc giải quyết bài toán thực tế.
+
+Sự hỗ trợ và hướng dẫn từ Trung tâm Kinh tế -- Kế toán CEA đã góp phần quan trọng giúp em hoàn thành đồ án, củng cố kiến thức chuyên môn và tích lũy thêm kinh nghiệm thực tiễn trong lĩnh vực dữ liệu.
+% =====================================================================
+\chapter{TỔNG QUAN ĐỀ TÀI}
+% =====================================================================
+\section{Lý do chọn đề tài}
+Trong bán lẻ trực tuyến, dữ liệu giao dịch được sinh ra liên tục với khối lượng lớn và chứa nhiều lỗi thực tế: đơn hủy, mã sản phẩm không phải hàng hóa, khách không có mã định danh, dòng trùng lặp. Nếu không có quy trình xử lý bài bản, các con số doanh thu và kết quả phân tích khách hàng dễ sai lệch và khó tái lập.
+
+Các nền tảng dữ liệu hợp nhất như Databricks cho phép xây dựng toàn bộ chuỗi công việc từ nạp dữ liệu, làm sạch, mô hình hóa, phân tích, học máy đến trực quan hóa trên cùng một môi trường, đồng thời có khả năng quản trị và truy vết nguồn gốc dữ liệu. Từ dữ liệu giao dịch đã được xử lý, doanh nghiệp có thể phân khúc khách hàng, đo mức độ giữ chân, phát hiện sản phẩm thường được mua cùng nhau và dự đoán khách có nguy cơ ngừng mua.
+
+Xuất phát từ thực tế đó, đề tài lựa chọn nghiên cứu: ``Xây dựng quy trình xử lý và phân tích dữ liệu bán hàng, hành vi khách hàng trên nền tảng Databricks'' với bộ dữ liệu Online Retail II.
+
+\section{Mục tiêu nghiên cứu}
+Mục tiêu chính của đề tài là xây dựng một quy trình xử lý và phân tích dữ liệu hoàn chỉnh trên Databricks, có thể chạy lại, kiểm soát được chất lượng và cho ra các kết luận phục vụ quyết định kinh doanh.
+
+Các mục tiêu cụ thể gồm:
+\begin{itemize}
+  \item Nạp, làm sạch và chuẩn hóa dữ liệu theo kiến trúc Medallion (Bronze, Silver, Gold).
+  \item Xây dựng mô hình dữ liệu dạng sao và các bảng tổng hợp phục vụ báo cáo.
+  \item Phân tích doanh thu, phân khúc khách hàng (RFM), giữ chân theo nhóm đối tượng (cohort) và luật kết hợp sản phẩm.
+  \item Xây dựng mô hình dự đoán khách rời bỏ (churn), phân cụm K-Means và dự đoán chi tiêu 90 ngày tới.
+  \item Trực quan hóa kết quả bằng dashboard và tự động hóa quy trình bằng Lakeflow Jobs có bước kiểm tra chất lượng.
+  \item Tổng hợp insight và đề xuất hành động kinh doanh.
+\end{itemize}
+
+\section{Đối tượng và phạm vi nghiên cứu}
+Đối tượng nghiên cứu là dữ liệu giao dịch bán lẻ của bộ dữ liệu Online Retail II (UCI Machine Learning Repository), gồm khoảng 1,07 triệu dòng giao dịch của một cửa hàng bán quà tặng và đồ trang trí trực tuyến tại Anh, từ tháng 12/2009 đến ngày 09/12/2011.
+
+Phạm vi nghiên cứu giới hạn trong một bộ dữ liệu duy nhất, mang tính chất lịch sử và tĩnh. Do đó phần đặt lịch chạy tự động chủ yếu minh họa quy trình, chưa phục vụ cập nhật dữ liệu thật. Doanh thu trong báo cáo là doanh thu gộp (chưa trừ hàng trả lại), đơn vị tiền tệ là bảng Anh (GBP). Đề tài thực hiện trên gói Databricks Free Edition với Serverless compute nên một số tính năng quản trị nhiều người dùng không được thử nghiệm đầy đủ.
+
+\section{Phương pháp nghiên cứu}
+Đề tài kết hợp kỹ thuật kỹ thuật dữ liệu, phân tích thống kê và học máy. Dữ liệu được tổ chức theo kiến trúc Medallion trên Delta Lake và Unity Catalog, xử lý bằng SQL và PySpark. Các phân tích hành vi khách hàng gồm RFM, cohort và FP-Growth. Mô hình học máy gồm hồi quy logistic và Gradient Boosting cho bài toán churn, K-Means cho phân cụm và Gradient Boosting hồi quy cho chi tiêu tương lai, được theo dõi bằng MLflow. Chất lượng mô hình đánh giá qua AUC, precision, recall, F1, MAE và hệ số xác định $R^2$. Kết quả được trình bày bằng dashboard và quy trình được tự động hóa bằng Lakeflow Jobs.
+
+\begin{table}[htbp]
+\centering
+\caption{Công nghệ sử dụng trong đề tài}\label{tab:congnghe}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3cm}>{\raggedright\arraybackslash}p{5.2cm}Y}
+\toprule
+Thành phần & Công nghệ & Vai trò \\
+\midrule
+Nền tảng & Databricks Free Edition, Serverless & Môi trường tính toán \\
+Lưu trữ & Delta Lake, Unity Catalog, Volume & Lưu bảng, quản trị, lưu file thô \\
+Xử lý dữ liệu & SQL, PySpark, pandas & Làm sạch, biến đổi, tổng hợp \\
+Học máy & scikit-learn, Spark MLlib, MLflow & Churn, K-Means, FP-Growth, theo dõi thí nghiệm \\
+Trực quan hóa & AI/BI Dashboard & Báo cáo tương tác \\
+Điều phối & Lakeflow Jobs & Tự động hóa pipeline \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Ý nghĩa của đề tài}
+Về mặt học thuật, đề tài giúp vận dụng kiến thức toán, thống kê và học máy vào bài toán phân tích dữ liệu bán lẻ, đồng thời làm quen với quy trình kỹ thuật dữ liệu hiện đại: kiểm soát chất lượng, tránh rò rỉ dữ liệu khi huấn luyện, đối chiếu số liệu giữa các tầng.
+
+Về mặt ứng dụng, quy trình và các kết quả phân tích có thể làm cơ sở tham khảo cho doanh nghiệp bán lẻ khi xây dựng hệ thống báo cáo, chương trình chăm sóc khách hàng và cảnh báo khách có nguy cơ rời bỏ.
+
+\section{Bố cục của đồ án}
+Ngoài kết luận và tài liệu tham khảo, nội dung đồ án gồm mười chương:
+\begin{itemize}
+  \item Chương 1 trình bày tổng quan về đề tài, mục tiêu và phạm vi nghiên cứu.
+  \item Chương 2 trình bày cơ sở lý thuyết về kiến trúc dữ liệu, các phương pháp phân tích và chỉ số đánh giá.
+  \item Chương 3 trình bày dữ liệu, tầng Bronze và Silver.
+  \item Chương 4 trình bày tầng Gold và mô hình dữ liệu dạng sao.
+  \item Chương 5 trình bày các phân tích hành vi khách hàng.
+  \item Chương 6 giới thiệu dashboard.
+  \item Chương 7 trình bày tự động hóa và kiểm soát chất lượng.
+  \item Chương 8 trình bày các mô hình học máy.
+  \item Chương 9 tổng hợp insight và đề xuất.
+  \item Chương 10 nêu kết luận, hạn chế và hướng phát triển.
+\end{itemize}
+
+% =====================================================================
+\chapter{CƠ SỞ LÝ THUYẾT}
+% =====================================================================
+\section{Kiến trúc Lakehouse và Delta Lake}
+Lakehouse kết hợp khả năng lưu trữ dữ liệu quy mô lớn, chi phí thấp của data lake với khả năng quản trị và truy vấn có cấu trúc của data warehouse. Delta Lake là lớp lưu trữ mã nguồn mở đặt trên các tệp Parquet, bổ sung giao dịch ACID, lưu lịch sử phiên bản và ràng buộc dữ liệu. Nhờ đó một thao tác ghi hoặc thành công hoàn toàn hoặc không ảnh hưởng gì, giúp pipeline chạy lại an toàn.
+
+Unity Catalog là lớp quản trị tập trung của Databricks, tổ chức đối tượng dữ liệu theo ba cấp \code{catalog.schema.đối_tượng}, quản lý phân quyền và tự động ghi nhận dòng dữ liệu (lineage). Volume là đối tượng lưu file thô (Excel, CSV, hình ảnh) dưới sự quản trị của Unity Catalog.
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=\textwidth]{hinh/catalog.png}
+	\caption{Lược đồ hình sao của tầng Gold}\label{fig:star}
+\end{figure}
+\section{Kiến trúc Medallion}
+Medallion chia dữ liệu thành ba tầng với mức độ tinh chế tăng dần (Bảng~\ref{tab:medallion}). Cách chia này tách bạch trách nhiệm, dễ kiểm tra từng bước và có thể dựng lại tầng sau từ tầng trước khi quy tắc nghiệp vụ thay đổi.
+
+\begin{table}[htbp]
+\centering
+\caption{Ba tầng của kiến trúc Medallion}\label{tab:medallion}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2cm}>{\raggedright\arraybackslash}p{5cm}Y}
+\toprule
+Tầng & Nội dung & Nguyên tắc \\
+\midrule
+Bronze & Dữ liệu thô, gần như nguyên trạng & Không sửa nghiệp vụ, thêm metadata nạp để truy vết \\
+Silver & Dữ liệu đã làm sạch, ép kiểu, gắn cờ & Gắn cờ trước khi loại bỏ, mỗi bảng có định nghĩa nghiệp vụ rõ \\
+Gold & Mô hình dữ liệu và bảng tổng hợp & Tên cột dễ hiểu, sẵn sàng cho báo cáo và học máy \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Lược đồ hình sao}
+Lược đồ hình sao gồm một bảng sự kiện (fact) chứa các số đo như số lượng, đơn giá, thành tiền và các bảng chiều (dimension) mô tả ngữ cảnh như sản phẩm, khách hàng, thời gian. Cấu trúc này làm cho truy vấn tổng hợp đơn giản và dễ kết nối với công cụ BI. Điều kiện then chốt là bảng chiều không được trùng khóa, nếu không phép nối sẽ nhân đôi dòng của bảng sự kiện và làm sai doanh thu.
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=\textwidth]{hinh/star_schema.png}
+	\caption{Lược đồ hình sao của tầng Gold}\label{fig:star}
+\end{figure}
+
+\section{Phân khúc khách hàng RFM}
+RFM đánh giá khách hàng bằng ba chỉ số: Recency $R$ là số ngày từ lần mua gần nhất đến ngày tham chiếu, Frequency $F$ là số đơn hàng, Monetary $M$ là tổng chi tiêu:
+\[
+R_i = d_{\text{ref}} - \max_k d_{ik} + 1,\qquad
+F_i = \bigl|\{\text{hóa đơn của } i\}\bigr|,\qquad
+M_i = \sum_k q_{ik}\,p_{ik},
+\]
+trong đó $d_{ik}$ là ngày của dòng hàng $k$ của khách $i$, $q_{ik}$ là số lượng và $p_{ik}$ là đơn giá. Mỗi chỉ số được chấm từ 1 đến 5 bằng cách chia khách thành năm nhóm bằng nhau (hàm NTILE), riêng $R$ chấm ngược để khách mua gần đây có điểm cao. Nhãn phân khúc gán theo tổ hợp điểm. Hạn chế quen thuộc là khi nhiều khách có cùng giá trị (ví dụ cùng một đơn), việc chia nhóm có thể tách họ vào các nhóm điểm khác nhau.
+
+\section{Phân tích cohort}
+Cohort là nhóm khách có chung thời điểm bắt đầu, ở đây là tháng mua đầu tiên. Với cohort $c$ có $n_{c,0}$ khách và $n_{c,k}$ khách còn mua sau $k$ tháng, tỷ lệ giữ chân là
+\[
+r_{c,k} = \frac{n_{c,k}}{n_{c,0}}.
+\]
+Cách tính này loại bỏ ảnh hưởng của việc số khách mới thay đổi giữa các tháng.
+
+\section{Phân tích giỏ hàng và thuật toán FP-Growth}
+Phân tích giỏ hàng tìm các tập sản phẩm thường xuất hiện cùng nhau trong một hóa đơn. Một luật $A \Rightarrow B$ được đánh giá bằng ba thước đo:
+\[
+\text{support}(A\Rightarrow B)=\frac{|\{T: A\cup B\subseteq T\}|}{|\mathcal{T}|},\quad
+\text{confidence}=\frac{\text{support}(A\cup B)}{\text{support}(A)},\quad
+\text{lift}=\frac{\text{confidence}}{\text{support}(B)},
+\]
+với $\mathcal{T}$ là tập các hóa đơn. Lift lớn hơn 1 nghĩa là $A$ và $B$ đi cùng nhau thường xuyên hơn mức ngẫu nhiên. FP-Growth khai thác tập phổ biến hiệu quả hơn Apriori vì không phải sinh số lượng lớn tập ứng viên và được cài đặt sẵn trong Spark MLlib.
+
+\section{Dự đoán churn và nguy cơ rò rỉ dữ liệu}
+Trong bối cảnh bán hàng không có hợp đồng, ``churn'' phải được định nghĩa theo hành vi. Đề tài định nghĩa khách rời bỏ là khách không phát sinh giao dịch trong 90 ngày sau mốc thời gian $t_0$ (cutoff):
+\[
+y_i = \begin{cases} 1 & \text{nếu } \sum_{t_0<d_{ik}\le t_0+90} q_{ik}p_{ik}=0,\\ 0 & \text{ngược lại.}\end{cases}
+\]
+Để mô hình không ``nhìn thấy tương lai'', đặc trưng chỉ được tính từ giao dịch trước hoặc bằng $t_0$, còn nhãn tính từ giai đoạn sau $t_0$. Vi phạm nguyên tắc này gọi là rò rỉ dữ liệu (data leakage) và cho kết quả đánh giá đẹp một cách giả tạo.
+
+\section{Phân cụm K-Means}
+K-Means chia $n$ điểm thành $K$ cụm bằng cách cực tiểu tổng bình phương khoảng cách tới tâm cụm:
+\[
+\min_{C_1,\dots,C_K}\sum_{j=1}^{K}\sum_{x\in C_j}\lVert x-\mu_j\rVert^2 .
+\]
+Chất lượng phân cụm đo bằng hệ số silhouette $s=\dfrac{b-a}{\max(a,b)}$, với $a$ là khoảng cách trung bình tới các điểm cùng cụm và $b$ là khoảng cách trung bình tới cụm gần nhất khác; $s$ càng gần 1 thì cụm càng tách bạch. Vì chi tiêu rất lệch, dữ liệu RFM được lấy logarit và chuẩn hóa trước khi phân cụm.
+
+\section{Các chỉ số đánh giá mô hình}
+Với bài toán phân loại churn, gọi TP, FP, FN lần lượt là số dự đoán đúng khách rời bỏ, dự đoán nhầm và bỏ sót:
+\[
+\text{Precision}=\frac{TP}{TP+FP},\quad
+\text{Recall}=\frac{TP}{TP+FN},\quad
+F_1=\frac{2\cdot\text{Precision}\cdot\text{Recall}}{\text{Precision}+\text{Recall}} .
+\]
+AUC là diện tích dưới đường cong ROC, cho biết xác suất mô hình xếp một khách sắp rời bỏ cao hơn một khách ở lại; 0,5 tương ứng đoán ngẫu nhiên. Với bài toán hồi quy chi tiêu:
+\[
+\text{MAE}=\frac{1}{n}\sum_{i=1}^{n}\lvert y_i-\hat y_i\rvert,\qquad
+R^2=1-\frac{\sum_i (y_i-\hat y_i)^2}{\sum_i (y_i-\bar y)^2}.
+\]
+
+\section{Tổng kết chương}
+Chương này đã trình bày cơ sở lý thuyết của kiến trúc Lakehouse và Medallion, lược đồ hình sao, các phương pháp RFM, cohort, FP-Growth, mô hình churn, K-Means và các chỉ số đánh giá. Đây là nền tảng để xây dựng và đánh giá quy trình ở các chương tiếp theo.
+
+% =====================================================================
+\chapter{DỮ LIỆU VÀ XỬ LÝ TẦNG BRONZE, SILVER}
+% =====================================================================
+\section{Giới thiệu dữ liệu}
+Bộ dữ liệu Online Retail II do UCI Machine Learning Repository cung cấp, chứa giao dịch của một công ty bán quà tặng và đồ trang trí trực tuyến có trụ sở tại Anh, trong đó nhiều khách hàng là nhà bán sỉ (theo mô tả của nguồn dữ liệu). Dữ liệu nằm trong một file Excel gồm hai sheet, giai đoạn 2009--2010 và 2010--2011, tổng cộng khoảng 1,07 triệu dòng.
+
+\section{Các biến trong bộ dữ liệu}
+Cấu trúc biến được trình bày trong Bảng~\ref{tab:bien}.
+
+\begin{table}[htbp]
+\centering
+\caption{Các biến trong bộ dữ liệu}\label{tab:bien}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.8cm}>{\raggedright\arraybackslash}p{3cm}Y}
+\toprule
+Cột gốc & Tên sau chuẩn hóa & Ý nghĩa \\
+\midrule
+Invoice & \code{invoice} & Mã hóa đơn; bắt đầu bằng chữ C là đơn hủy \\
+StockCode & \code{stock_code} & Mã sản phẩm \\
+Description & \code{description} & Mô tả sản phẩm \\
+Quantity & \code{quantity} & Số lượng (âm với đơn hủy) \\
+InvoiceDate & \code{invoice_date} & Thời điểm lập hóa đơn \\
+Price & \code{price} & Đơn giá (GBP) \\
+Customer ID & \code{customer_id} & Mã khách hàng (có thể trống) \\
+Country & \code{country} & Quốc gia của khách \\
+\bottomrule
+\end{tabularx}
+\end{table}
+\section{Môi trường và cấu trúc lưu trữ}
+Môi trường thực hiện là Databricks Free Edition với Serverless compute. Cấu trúc lưu trữ trong Unity Catalog như sau:
+
+\begin{lstlisting}[language=SQL]
+	CREATE CATALOG IF NOT EXISTS retail;
+	CREATE SCHEMA  IF NOT EXISTS retail.bronze;
+	CREATE SCHEMA  IF NOT EXISTS retail.silver;
+	CREATE SCHEMA  IF NOT EXISTS retail.gold;
+	CREATE VOLUME  IF NOT EXISTS retail.bronze.raw_files;
+\end{lstlisting}
+Volume chỉ cần ở tầng Bronze vì file Excel chỉ xuất hiện ở đầu pipeline; từ Silver trở đi dữ liệu đã là bảng Delta nên chỉ cần schema.
+\section{Các vấn đề chất lượng dữ liệu}
+Khảo sát ban đầu ở tầng Bronze cho thấy các vấn đề trong Bảng~\ref{tab:chatluong}, là cơ sở thiết kế quy tắc làm sạch ở tầng Silver.
+
+\begin{table}[htbp]
+\centering
+\caption{Các vấn đề chất lượng dữ liệu và hướng xử lý}\label{tab:chatluong}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{4.7cm}Y}
+\toprule
+Vấn đề & Biểu hiện & Hướng xử lý \\
+\midrule
+Khách không có mã & Khoảng một phần tư số dòng thiếu Customer ID & Giữ lại cho phân tích doanh thu, loại khỏi phân tích khách hàng \\
+Đơn hủy, trả hàng & Hóa đơn bắt đầu bằng C, số lượng âm & Gắn cờ, tách bảng riêng \\
+Mã không phải hàng hóa & POST, D, M, BANK CHARGES, AMAZONFEE, mã TEST & Gắn cờ, loại khỏi bảng bán hàng \\
+Số lượng hoặc giá không dương & Điều chỉnh kho, hàng lỗi & Loại khỏi bảng bán hàng, giữ trong bảng loại trừ \\
+Dòng trùng lặp & Hàng chục nghìn dòng trùng hoàn toàn & Loại bỏ trên bộ cột định danh \\
+Mô tả không nhất quán & Một mã có nhiều mô tả do nhập tay & Chọn mô tả xuất hiện nhiều nhất \\
+Kiểu dữ liệu & Excel trả về chuỗi, mã khách dạng số thực & Ép kiểu an toàn \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Các con số cụ thể theo kết quả truy vấn thực tế: số dòng thiếu Customer ID 243007 và  chiếm khoảng 23\%, số dòng thuộc hóa đơn hủy 19494.
+
+
+\section{Tầng Bronze}
+Mục tiêu của tầng Bronze là lưu dữ liệu nguyên trạng, không biến đổi nghiệp vụ. Hai sheet được đọc bằng pandas với mọi cột ép về chuỗi, ghép lại, đổi tên cột sang dạng snake\_case, thêm cột \code{source_sheet} và \code{ingested_at} để truy vết rồi ghi thành bảng Delta bằng chế độ ghi đè.
+\begin{lstlisting}[language=Python]
+sheets = pd.read_excel(path, sheet_name=None, dtype=str)
+pdf = pd.concat([df.assign(source_sheet=n) for n, df in sheets.items()],
+                ignore_index=True)
+sdf = spark.createDataFrame(pdf).withColumn("ingested_at", F.current_timestamp())
+sdf.write.format("delta").mode("overwrite").saveAsTable("retail.bronze.online_retail_raw")
+\end{lstlisting}
+Việc ép toàn bộ về chuỗi là chủ ý vì Invoice và StockCode lẫn chữ và số (ví dụ C489449, 85123A). Chế độ \code{overwrite} giúp chạy lại nhiều lần không nhân đôi dữ liệu. Kiểm tra: tổng số dòng khoảng 1.067.371, số dòng mỗi sheet khớp với pandas và file Excel gốc, khoảng ngày từ 01/12/2009 đến 09/12/2011. 
+
+\section{Tầng Silver}
+Tầng Silver ép kiểu, chuẩn hóa, gắn cờ và tách dữ liệu thành các bảng có định nghĩa nghiệp vụ rõ ràng, theo nguyên tắc gắn cờ trước, tách sau, không xóa mù quáng. Các bước chính:
+\begin{enumerate}
+  \item Ép kiểu an toàn bằng \code{try_cast} và \code{try_to_timestamp} để giá trị lỗi thành NULL thay vì làm sập tác vụ. Mã khách dạng ``13085.0'' phải ép sang double rồi mới sang số nguyên; tiền dùng kiểu DECIMAL(10,2) để tránh sai số.
+  \item Chuẩn hóa chuỗi: cắt khoảng trắng, viết hoa mã và mô tả.
+  \item Gắn cờ \code{is_cancelled} (hóa đơn bắt đầu bằng C), \code{is_non_product} (biểu thức chính quy cho mã phí, chiết khấu, mã thử nghiệm) và \code{has_customer}.
+  \item Tính \code{line_total = quantity * price}.
+  \item Loại trùng trên bộ cột định danh (hóa đơn, mã sản phẩm, số lượng, thời điểm, giá, mã khách).
+\end{enumerate}
+Sau đó dữ liệu được tách thành bốn bảng (Bảng~\ref{tab:silver}). Trên bảng \code{sales} bổ sung ba ràng buộc CHECK (số lượng dương, giá dương, ngày không rỗng); vì \code{CREATE OR REPLACE TABLE} xóa ràng buộc cũ nên các lệnh này đặt ngay sau bước tạo bảng.
+
+\begin{table}[htbp]
+\centering
+\caption{Các bảng của tầng Silver}\label{tab:silver}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{5.6cm}Y}
+\toprule
+Bảng & Điều kiện & Mục đích \\
+\midrule
+\code{transactions} & Toàn bộ sau làm sạch và gắn cờ & Nguồn chung, truy vết \\
+\code{sales} & Không hủy, không phải mã phí, số lượng và giá dương, ngày hợp lệ & Doanh thu, RFM, cohort, giỏ hàng \\
+\code{returns} & Đơn hủy của hàng hóa thật & Phân tích trả hàng \\
+\code{excluded} & Phần còn lại (phí, điều chỉnh, hàng lỗi, mã thử nghiệm) & Giữ để truy vết \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Kiểm tra đối chiếu}
+Ba nhóm kiểm tra được thực hiện: (i) số dòng \code{transactions = sales + returns + excluded}, chênh lệch giữa Bronze và \code{transactions} chính là số dòng trùng đã loại; (ii) số dòng NULL do ép kiểu ở ngày, số lượng, giá đều bằng 0; (iii) bảng \code{sales} không còn đơn hủy, số lượng và giá đều dương. Kết quả thực tế: Bronze 1067371 dòng; \code{transactions} 1033034 dòng; \code{sales} 1003338 dòng; \code{returns} 17914 dòng; \code{excluded} 11782 dòng.
+
+\section{Tổng kết chương}
+Chương này đã giới thiệu bộ dữ liệu, các vấn đề chất lượng và quá trình xây dựng hai tầng Bronze và Silver. Dữ liệu sau Silver, đặc biệt bảng \code{sales}, là đầu vào cho tầng Gold ở Chương 4.
+
+% =====================================================================
+\chapter{XÂY DỰNG TẦNG GOLD}
+% =====================================================================
+\section{Mục tiêu và nguyên tắc}
+Tầng Gold chuyển dữ liệu Silver sạch thành mô hình dạng sao và các bảng tổng hợp phục vụ báo cáo. Mỗi bảng có một mục đích nghiệp vụ rõ ràng, đều tạo bằng \code{CREATE OR REPLACE TABLE} để chạy lại không bị trùng, và tên cột được đặt dễ hiểu để người làm báo cáo không cần biết quy tắc làm sạch ở Silver.
+
+\section{Bảng chiều và bảng sự kiện}
+Các bảng chiều và bảng sự kiện được trình bày trong Bảng~\ref{tab:dimfact}.
+
+\begin{table}[htbp]
+\centering
+\caption{Bảng chiều và bảng sự kiện của tầng Gold}\label{tab:dimfact}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{4.2cm}Y}
+\toprule
+Bảng & Mức hạt (grain) & Ghi chú thiết kế \\
+\midrule
+\code{dim_product} & Một dòng mỗi mã sản phẩm & Chọn mô tả xuất hiện nhiều nhất bằng ROW\_NUMBER \\
+\code{dim_customer} & Một dòng mỗi khách có mã & Quốc gia lấy ở lần mua gần nhất, kèm ngày mua đầu, cuối, tổng đơn, tổng doanh thu \\
+\code{dim_date} & Một dòng mỗi ngày & Năm, quý, tháng, thứ, cờ cuối tuần \\
+\code{fact_sales} & Một dòng mỗi dòng hàng bán & \code{customer_id} có thể NULL có chủ đích vì các dòng này vẫn đóng góp doanh thu \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Các bảng tổng hợp}
+Các bảng tổng hợp phục vụ dashboard được liệt kê trong Bảng~\ref{tab:tonghop}. Ví dụ bảng doanh thu theo tháng:
+\begin{lstlisting}[language=SQL]
+CREATE OR REPLACE TABLE retail.gold.monthly_revenue AS
+SELECT DATE_TRUNC('month', invoice_date) AS month,
+       COUNT(DISTINCT invoice)     AS orders,
+       COUNT(DISTINCT customer_id) AS customers,
+       ROUND(SUM(line_total), 2)   AS revenue,
+       ROUND(SUM(line_total) / COUNT(DISTINCT invoice), 2) AS avg_order_value
+FROM retail.silver.sales
+GROUP BY 1 ORDER BY 1;
+\end{lstlisting}
+Tháng 12/2011 chỉ có dữ liệu đến ngày 09 nên doanh thu thấp hơn thực tế; các biểu đồ xu hướng loại tháng này khỏi so sánh.
+
+\begin{table}[htbp]
+\centering
+\caption{Các bảng tổng hợp của tầng Gold}\label{tab:tonghop}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.6cm}>{\raggedright\arraybackslash}p{6cm}Y}
+\toprule
+Bảng & Nội dung & Dùng cho \\
+\midrule
+\code{monthly_revenue} & Doanh thu, số đơn, số khách, giá trị đơn trung bình theo tháng & Xu hướng, mùa vụ \\
+\code{country_revenue} & Doanh thu, số khách và tỷ trọng theo quốc gia & Cơ cấu thị trường \\
+\code{product_performance} & Số lượng, doanh thu, số đơn theo sản phẩm & Top sản phẩm \\
+\code{sales_by_time} & Số đơn và doanh thu theo thứ và giờ & Heatmap hành vi \\
+\code{return_rate_by_product} & Số lượng bán, số lượng trả, tỷ lệ trả & Phân tích trả hàng \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Kiểm tra tính toàn vẹn}
+Ba kiểm tra được thực hiện sau khi dựng Gold. Thứ nhất, tổng \code{line_total} của \code{silver.sales}, \code{fact_sales}, \code{monthly_revenue} và \code{country_revenue} phải bằng nhau và số dòng \code{fact_sales} bằng \code{silver.sales}; đây là phép kiểm tra quan trọng nhất vì chứng minh các phép nối và tổng hợp không làm mất hay nhân đôi dữ liệu. Thứ hai, mọi dòng sự kiện đều tìm thấy sản phẩm và khách tương ứng trong bảng chiều (không có khóa mồ côi). Thứ ba, \code{dim_product} và \code{dim_customer} có số dòng bằng số khóa phân biệt.
+
+\section{Nhận xét}
+Mô hình dạng sao giúp mọi truy vấn báo cáo chỉ cần đọc tầng Gold. Việc giữ cả dòng không có mã khách trong bảng sự kiện bảo đảm doanh thu tổng không bị thiếu, trong khi các phân tích khách hàng ở Chương 5 chủ động lọc riêng nhóm có mã.
+
+\section{Tổng kết chương}
+Chương này đã trình bày mô hình dữ liệu dạng sao, các bảng tổng hợp và các phép kiểm tra toàn vẹn của tầng Gold, làm cơ sở cho phân tích khách hàng và dashboard.
+
+% =====================================================================
+\addtocontents{toc}{\protect\newpage}
+\chapter{PHÂN TÍCH HÀNH VI KHÁCH HÀNG}
+% =====================================================================
+Các phân tích RFM và cohort chỉ dùng khách có \code{customer_id} (khoảng 77\% số dòng), đọc từ \code{silver.sales}. Ngày tham chiếu là ngày cuối cùng trong dữ liệu chứ không phải ngày hiện tại, vì dữ liệu kết thúc năm 2011.
+
+\section{Phân khúc RFM}
+Mỗi chỉ số được chấm 1--5 bằng NTILE(5); recency sắp theo thứ tự giảm dần để khách mua gần đây nhất có điểm cao. Nhãn phân khúc được gán theo luật xét từ trên xuống (Bảng~\ref{tab:luatrfm}).
+
+\begin{table}[htbp]
+\centering
+\caption{Luật gán phân khúc RFM}\label{tab:luatrfm}
+\begin{tabular}{ll}
+\toprule
+Phân khúc & Điều kiện \\
+\midrule
+Champions & $R\ge4,\ F\ge4,\ M\ge4$ \\
+Loyal & $R\ge3,\ F\ge3$ \\
+New / Promising & $R\ge4,\ F\le2$ \\
+At Risk & $R\le2,\ F\ge3$ \\
+Lost & $R\le2,\ F\le2$ \\
+Others & Các trường hợp còn lại \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Kết quả: có 5.852 khách có mã, khớp với số khách phân biệt ở \code{silver.sales}; tổng doanh thu của nhóm này là 17.068.030,87 GBP (Bảng~\ref{tab:ketquarfm}).
+
+\begin{table}[htbp]
+\centering
+\caption{Kết quả phân khúc RFM}\label{tab:ketquarfm}
+\begin{tabular}{lrrr}
+\toprule
+Phân khúc & Số khách & Tỷ lệ khách (\%) & Recency trung bình (ngày) \\
+\midrule
+Champions & 1.291 & 22,06 & 20 \\
+Loyal & 1.406 & 24,03 & 71 \\
+At Risk & 813 & 13,89 & 366 \\
+Lost & 1.529 & 26,13 & 457 \\
+New / Promising & 437 & 7,47 & 28 \\
+Others & 376 & 6,43 & 106 \\
+\midrule
+Tổng & 5.852 & 100,00 & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Recency tăng dần theo thứ tự Champions, Loyal, At Risk, Lost cho thấy các phân khúc tách biệt hợp lý. Nhóm Champions đóng góp 68,3\% doanh thu của khách có mã. Hai nhóm At Risk và Lost cộng lại có 2.342 khách, chiếm 40,02\% số khách có mã.
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=\textwidth]{hinh/rfm-phankhuc.png}
+	\caption{Doanh thu theo phân khúc RFM}\label{fig:star}
+\end{figure}
+\newpage
+\section{Phân tích cohort}
+Mỗi khách được gán vào cohort theo tháng mua đầu tiên. Bảng \code{cohort_retention} đếm, với mỗi cặp (cohort, tháng hoạt động), số khách còn mua; \code{month_index} là số tháng kể từ tháng cohort. Tỷ lệ giữ chân bằng số khách hoạt động chia cho quy mô cohort ở \code{month_index = 0}.
+
+Các ô chưa đủ thời gian quan sát để trống chứ không phải lỗi, và cohort 12/2011 chỉ có chín ngày dữ liệu nên không dùng để kết luận.
+
+Nhận xét theo kết quả thực tế: Kết quả phân tích cohort cho thấy tỷ lệ giữ chân sau 1 tháng đạt trung bình 21.3\% , sau 3 tháng đạt 22\%, sau 6 tháng 18.5\% và sau 12 tháng là đạt 19.6\% (tính gộp các cohort đã đủ thời gian quan sát). Mức giảm lớn nhất xảy ra ở cuối năm 2009 đến đầu năm 2010(12-2009 và 2010-1 giảm từ 40.6 xuống còn 5.7) , sau đó tỷ lệ giao động xung quanh tầm 10\% . Điều này cho thấy khách chủ yếu rơi rụng sớm / nhóm còn lại gắn bó ổn định và khách quay lại theo chu kỳ năv.
+
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=\textwidth]{hinh/cohort.png}
+	\caption{Tỷ lệ giữ chân khách hàng theo cohort}\label{fig:star}
+\end{figure}
+\newpage
+\section{Phân tích giỏ hàng}
+Mỗi hóa đơn được biến thành một tập mã sản phẩm, chỉ giữ hóa đơn có từ hai sản phẩm trở lên vì giỏ một món không tạo ra luật. FP-Growth chạy với \code{minSupport = 0.01} và \code{minConfidence = 0.3}; kết quả ghi vào \code{gold.association_rules} kèm mô tả sản phẩm. Bảng chỉ lưu luật có một sản phẩm ở mỗi vế để đơn giản.
+
+Kết quả thực tế: 36308 hóa đơn đầu vào, 1117 luật tìm được. Năm luật có lift cao nhất được trình bày trong Bảng~\ref{tab:luat}.
+
+\begin{table}[htbp]
+\centering
+\caption{Năm luật kết hợp có lift cao nhất}\label{tab:luat}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{4.2cm}rrr}
+\toprule
+Sản phẩm A & Sản phẩm B & Support & Confidence & Lift \\
+\midrule
+\toprule
+POPPY'S PLAYHOUSE BEDROOM & POPPY'S PLAYHOUSE LIVINGROOM & 0.73 & 47.3 & 0.011 \\
+\midrule
+\toprule
+POPPY'S PLAYHOUSE LIVINGROOM & POPPY'S PLAYHOUSE BEDROOM & 0.86 & 44.6 & 0.011 \\
+\midrule
+\toprule
+POPPY'S PLAYHOUSE LIVINGROOM & POPPY'S PLAYHOUSE KITCHEN & 0.89 & 43.4 & 0.011 \\
+\midrule
+\toprule
+COFFEE MUG CAT + BIRD DESIGN & COFFEE MUG DOG + BALL DESIGN & 0.61 & 42.6 &011 0.011 \\
+\midrule
+\toprule
+COFFEE MUG DOG + BALL DESIGN & COFFEE MUG CAT + BIRD DESIGN &0.75& 42.6& 0.011 \\
+
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Các phân tích bổ sung}
+Gồm top khách theo doanh thu, tỷ lệ khách mua lặp lại (\dien{..}\%) và phân tích Pareto chia khách thành năm nhóm theo chi tiêu (nhóm 20\% chi tiêu nhiều nhất chiếm \dien{..}\% doanh thu).
+
+\section{Nhận xét}
+Ba phân tích cho thấy các góc nhìn bổ sung: RFM mô tả giá trị và độ ``nguội'' của khách hiện tại, cohort mô tả mức giữ chân theo thời gian, còn giỏ hàng mô tả hành vi mua kèm. Cần nhớ các kết quả này chỉ phản ánh khách có mã và mối quan hệ đồng xuất hiện, chưa chứng minh quan hệ nhân quả.
+
+\section{Tổng kết chương}
+Chương này đã trình bày ba phân tích hành vi khách hàng là RFM, cohort và giỏ hàng cùng kết quả chính, làm đầu vào cho dashboard và các đề xuất hành động.
+
+% =====================================================================
+\chapter{XÂY DỰNG DASHBOARD}
+% =====================================================================
+\section{Giới thiệu dashboard}
+Dashboard \code{Online Retail - Sales Analytics} được xây dựng bằng AI/BI Dashboard của Databricks. Mỗi dataset là một câu SQL đọc từ các bảng Gold, widget lấy dữ liệu từ dataset và đặt trên các trang. Nhờ vậy người xem chỉ cần quyền đọc tầng Gold, không cần chạm vào Bronze hay Silver.
+
+\section{Các trang và widget}
+Dashboard gồm ba trang (Bảng~\ref{tab:trang}).
+
+\begin{table}[htbp]
+\centering
+\caption{Các trang của dashboard}\label{tab:trang}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{6cm}Y}
+\toprule
+Trang & Widget chính & Dataset \\
+\midrule
+Tổng quan & Bốn counter KPI; đường doanh thu theo tháng; cột số đơn theo tháng & \code{kpi_overview}, \code{monthly_revenue} \\
+Sản phẩm và quốc gia & Top 10 sản phẩm; top 10 quốc gia; quốc gia ngoài Anh; bảng tỷ lệ trả hàng & \code{top_products}, \code{top_countries}, \code{countries_excl_uk}, \code{return_rate} \\
+Hành vi & Heatmap thứ và giờ; phân khúc RFM; cohort; rủi ro churn; danh sách ưu tiên & \code{sales_heatmap}, \code{rfm_segments}, \code{cohort_heatmap}, \code{churn_risk}, \code{at_risk_vip} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Các chỉ số tổng quan}
+Bốn chỉ số của trang tổng quan được trình bày trong Bảng~\ref{tab:kpi}. Các số nhất quán với nhau: 19,64 triệu chia 39.520 đơn xấp xỉ 497.
+
+\begin{table}[htbp]
+\centering
+\caption{Bốn chỉ số KPI trên dashboard}\label{tab:kpi}
+\begin{tabular}{lr}
+\toprule
+Chỉ số & Giá trị \\
+\midrule
+Tổng doanh thu & khoảng 19,64 triệu GBP \\
+Số đơn hàng & khoảng 39,52 nghìn \\
+Số khách hàng & khoảng 5,85 nghìn (5.852) \\
+Giá trị đơn trung bình & 497,1 GBP \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Doanh thu 19,64 triệu lớn hơn 17,07 triệu của RFM vì counter tính cả dòng không có mã khách; chênh lệch khoảng 2,5 triệu là doanh thu của khách không có mã, cả hai con số đều đúng và chỉ khác phạm vi. Các quyết định thiết kế đáng lưu ý: dataset bỏ tháng 12/2011 khỏi đường xu hướng; dataset quốc gia ngoài Anh tách riêng vì Anh chiếm phần lớn nên các nước khác sẽ bị lép vế nếu để chung; bảng tỷ lệ trả hàng chỉ lọc sản phẩm bán từ 100 đơn vị để tránh tỷ lệ bị méo.
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=\textwidth]{hinh/tongquan.png}
+	\caption{Trang tổng quan của dashboard}\label{fig:star}
+\end{figure}
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=\textwidth]{hinh/hvkh.png}
+	\caption{Trang hành vi khách hàng của dashboard}\label{fig:star}
+\end{figure}
+\newpage
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=\textwidth]{hinh/spqg.png}
+	\caption{Trang sản phẩm và quốc gia của dashboard}\label{fig:star}
+\end{figure}
+\section{Đánh giá}
+Dashboard cho phép theo dõi nhanh doanh thu, cơ cấu thị trường, phân khúc khách và danh sách khách ưu tiên trong một nơi. Hạn chế là các dataset đã tổng hợp sẵn nên chưa có bộ lọc theo thời gian hay quốc gia; muốn lọc cần viết lại dataset dựa trên bảng chi tiết.
+
+\section{Tổng kết chương}
+Chương này đã trình bày thiết kế dashboard ba trang, các chỉ số tổng quan và lưu ý khi đọc số liệu.
+
+% =====================================================================
+\chapter{TỰ ĐỘNG HÓA VÀ KIỂM SOÁT CHẤT LƯỢNG}
+% =====================================================================
+\section{Pipeline bằng Lakeflow Jobs}
+Các notebook được nối thành job \code{retail_daily_pipeline} với phụ thuộc tuần tự, nên nếu một bước lỗi thì các bước sau không chạy:
+\begin{center}
+bronze $\rightarrow$ silver $\rightarrow$ gold $\rightarrow$ analytics $\rightarrow$ quality\_checks $\rightarrow$ ml
+\end{center}
+Để chạy tự động an toàn, mỗi notebook phải chạy từ đầu đến cuối không lỗi và cho kết quả như nhau khi chạy lại (ghi đè hoặc \code{CREATE OR REPLACE}). Do \code{CREATE OR REPLACE TABLE} xóa ràng buộc cũ, các lệnh \code{ADD CONSTRAINT} đặt ở cuối notebook Silver. Khi có lỗi, chức năng Repair run chỉ chạy lại tác vụ lỗi và các tác vụ phía sau.
+
+\section{Notebook kiểm tra chất lượng}
+Notebook \code{05_quality_checks} đóng vai trò cổng chặn: nếu dữ liệu sai thì cố ý ném ngoại lệ để job thất bại, các tác vụ sau (như huấn luyện mô hình) không chạy và dashboard không nhận số liệu hỏng. Các kiểm tra được liệt kê trong Bảng~\ref{tab:qc}; đây là các phép đối chiếu đã làm thủ công ở từng tầng, nay gom lại để chạy ở mỗi lần job.
+
+\begin{table}[htbp]
+\centering
+\caption{Các kiểm tra chất lượng tự động}\label{tab:qc}
+\begin{tabularx}{\textwidth}{>{\centering\arraybackslash}p{0.8cm}>{\raggedright\arraybackslash}p{6.5cm}Y}
+\toprule
+STT & Kiểm tra & Lỗi phát hiện \\
+\midrule
+1 & Bronze có hơn 1.000.000 dòng & Nạp thiếu dữ liệu \\
+2 & transactions = sales + returns + excluded & Dòng biến mất khi tách bảng \\
+3 & Không có NULL do ép kiểu & Ép kiểu thất bại \\
+4 & Sales không còn dòng bất thường & Lọc sai \\
+5 & Doanh thu Silver = fact = monthly & Mất hoặc nhân đôi tiền khi nối \\
+6 & Bảng chiều không trùng khóa & Phép nối làm nhân dòng \\
+7 & RFM bằng số khách có mã & Mất hoặc dư khách \\
+8 & association\_rules không rỗng & FP-Growth không sinh luật \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Lịch chạy, cảnh báo và quản trị}
+Job có thể đặt lịch hằng ngày theo múi giờ Asia/Ho\_Chi\_Minh, gửi email khi thất bại và thử lại cho tác vụ đọc file; tác vụ kiểm tra chất lượng không nên thử lại vì dữ liệu sai thì chạy lại vẫn sai. Do bộ dữ liệu tĩnh nên lịch chạy chỉ mang tính minh họa; trong thực tế có thể dùng kích hoạt khi có file mới thả vào volume.
+
+Về quản trị, Unity Catalog cho phép cấp quyền theo schema (người làm báo cáo chỉ cần đọc Gold) và tự ghi lineage từ Bronze đến Gold khi job chạy. Môi trường Free Edition chỉ có một người dùng nên phần cấp quyền chỉ được nêu nguyên tắc, không thử nghiệm đầy đủ.
+
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=\textwidth]{hinh/pipeline.png}
+	\caption{Sơ đồ job của \texttt{retail\_daily\_pipeline}}
+	\label{fig:retail_daily_pipeline}
+\end{figure}
+
+\section{Nhận xét}
+Bước kiểm tra chất lượng biến pipeline từ ``chạy không lỗi'' thành ``chạy đúng'': job có thể thành công về mặt kỹ thuật nhưng vẫn cho số liệu sai nếu không có cổng chặn này.
+
+\section{Tổng kết chương}
+Chương này đã trình bày cách tự động hóa pipeline bằng Lakeflow Jobs, cơ chế kiểm tra chất lượng làm cổng chặn và các nguyên tắc quản trị dữ liệu.
+
+% =====================================================================
+\chapter{XÂY DỰNG VÀ ĐÁNH GIÁ MÔ HÌNH HỌC MÁY}
+% =====================================================================
+\section{Mục tiêu xây dựng mô hình}
+Mục tiêu là tạo ba kết quả ghi vào tầng Gold: xác suất khách không mua lại trong 90 ngày tới (\code{churn_scores}), phân cụm khách hàng (\code{customer_clusters}) và dự đoán chi tiêu 90 ngày tới (\code{clv_scores}).
+
+\section{Thiết kế thí nghiệm và tránh rò rỉ dữ liệu}
+Bảng \code{customer_rfm} tính trên toàn bộ thời gian nên không dùng làm đặc trưng cho churn. Thay vào đó, đặt mốc $t_0$ cách ngày cuối dữ liệu 90 ngày (khoảng 10/09/2011): đặc trưng chỉ tính từ giao dịch trước hoặc bằng $t_0$, nhãn tính từ 90 ngày sau $t_0$.
+\begin{itemize}
+  \item Đặc trưng: recency, frequency, monetary, giá trị đơn trung bình, thời gian gắn bó, số sản phẩm phân biệt, tổng số lượng, số đơn trong 90 ngày cuối, cờ khách ở Anh.
+  \item Nhãn churn: bằng 1 nếu khách không mua trong 90 ngày sau $t_0$.
+  \item Nhãn chi tiêu tương lai: tổng chi tiêu 90 ngày sau $t_0$ (bằng 0 nếu không mua).
+\end{itemize}
+Khi dự đoán thật, $t_0$ dời đến ngày cuối dữ liệu và mô hình dự đoán 90 ngày kế tiếp.
+
+\section{Mô hình dự đoán churn}
+Hai mô hình được so sánh trên tập kiểm tra 25\% (chia phân tầng, \code{random_state = 42}) và ghi vào MLflow: hồi quy logistic có chuẩn hóa và Gradient Boosting (200 cây, độ sâu 3, tốc độ học 0,05). Kết quả trong Bảng~\ref{tab:churn}.
+
+\begin{table}[htbp]
+\centering
+\caption{Kết quả đánh giá các mô hình churn}\label{tab:churn}
+\begin{tabular}{lrrrr}
+\toprule
+Mô hình & AUC & Precision & Recall & $F_1$ \\
+\midrule
+Hồi quy logistic & 0.799 &0.749 & 0.827 & 0.786 \\
+Gradient Boosting & 0.812 & 0.743 & 0.815 & 0.778 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Tỷ lệ churn trong tập huấn luyện là 56.4\%, là mốc so sánh vì đoán ``ai cũng churn'' sẽ đúng bằng tỷ lệ này. Mô hình có AUC cao hơn được chọn để chấm điểm; nếu mô hình phức tạp chỉ nhỉnh hơn một chút thì ưu tiên mô hình đơn giản vì dễ giải thích. Các đặc trưng quan trọng nhất: recency, frequency, monetary. Nếu AUC gần 1,0 thì gần như chắc chắn có rò rỉ dữ liệu và cần kiểm tra lại.
+
+Kết quả chấm điểm ghi vào \code{gold.churn_scores} với ba mức rủi ro theo xác suất (thấp đến 0,4; trung bình đến 0,7; cao trên 0,7). Nhóm rủi ro cao có tổng chi tiêu lịch sử 1.720.661 GBP.
+
+\section{Phân cụm K-Means}
+Dữ liệu RFM được lấy logarit rồi chuẩn hóa. Số cụm $K$ thử từ 2 đến 8 và đánh giá bằng hệ số silhouette; $K=4$ được chọn vì dễ diễn giải kinh doanh. Mỗi cụm được đặt tên theo đặc điểm (số hiệu cụm không cố định giữa các lần huấn luyện) rồi đối chiếu với phân khúc theo luật bằng bảng chéo.
+
+\begin{table}[htbp]
+\centering
+\caption{Đặc điểm các cụm K-Means}\label{tab:kmeans}
+\begin{tabular}{lrrrrl}
+\toprule
+Cụm & Số khách & Recency TB & Tần suất TB & Chi tiêu TB & Tên đề xuất \\
+\midrule
+0  & 1443 & 229 & 5.1 & 1.972 & Khách có nguy cơ nguội dần  \\
+1 & 1960 & 395 & 1.4 & 317 & Khách đã rời đi, ít mua \\
+2 & 1190 & 28 & 19.1 & 10542 & Khach cốt lõi \\
+3 & 1259 & 29 & 3 & 838 & Khách hoạt động, mua vừa phải \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+
+\section{Dự đoán chi tiêu 90 ngày}
+Mô hình Gradient Boosting hồi quy dự đoán chi tiêu 90 ngày tới trên thang logarit vì chi tiêu rất lệch, sau đó đổi ngược. Kết quả: MAE 567 GBP, $R^2$= 0.199. Chi tiêu của khách sỉ dao động mạnh nên $R^2$ 199thường ở mức trung bình; điểm này nên dùng để xếp hạng khách hơn là tin vào từng con số tuyệt đối. Kết quả ghi vào \code{gold.clv_scores}. Mô hình thống kê BG/NBD không được chọn vì thư viện hay gặp lỗi với phiên bản mới của pandas và numpy.
+
+\section{Đưa vào pipeline và dashboard}
+Notebook \code{06_ml} được thêm vào job với phụ thuộc \code{quality_checks}, nên mô hình chỉ chạy khi dữ liệu đã qua kiểm tra. Dashboard bổ sung biểu đồ số khách và doanh thu lịch sử theo mức rủi ro, bảng 20 khách rủi ro cao có chi tiêu lớn nhất (\code{at_risk_vip}) và quy mô các cụm.
+
+\section{Nhận xét}
+Kết quả mô hình phụ thuộc vào định nghĩa churn, mốc $t_0$ và quy mô dữ liệu nhỏ (khoảng 5.800 khách), nên cần diễn giải thận trọng và nên dùng điểm số để xếp hạng ưu tiên chăm sóc hơn là coi là dự báo chắc chắn.
+
+\section{Tổng kết chương}
+Chương này đã trình bày thiết kế thí nghiệm tránh rò rỉ dữ liệu, các mô hình churn, K-Means, dự đoán chi tiêu và cách đưa kết quả vào pipeline và dashboard.
+
+% =====================================================================
+\chapter{TỔNG HỢP INSIGHT VÀ ĐỀ XUẤT}
+% =====================================================================
+Mỗi insight được trình bày theo cấu trúc quan sát, ý nghĩa, hành động. Các giá trị \dien{..} cần điền từ kết quả truy vấn thực tế.
+
+\section{Doanh thu mang tính mùa vụ, tập trung ở quý 4}
+\quansat Doanh thu đạt đỉnh vào tháng 11 ở cả hai năm: 1.429.701 GBP (11/2010) và 1.451.579 GBP (11/2011), gấp khoảng 1.83 lần doanh thu trung bình tháng của năm 2010. Riêng tháng 10 và 11 chiếm 26.9\% doanh thu năm 2010 (năm đủ 12 tháng duy nhất).
+\ynghia Nhu cầu tăng mạnh cuối năm và đỉnh lặp lại hai năm liên tiếp nên có tính quy luật. Giả thuyết là khách sỉ nhập hàng cho mùa Giáng sinh, phù hợp với mô tả bộ dữ liệu và thời điểm đỉnh, nhưng cần kiểm chứng thêm bằng tỷ trọng sản phẩm chủ đề lễ hội theo tháng và quy mô đơn.
+\hanhdong Nhập hàng và chạy khuyến mãi trước đó, khoảng tháng 8--9, để bảo đảm tồn kho cho tháng 10--11.
+
+\section{Doanh thu phụ thuộc lớn vào thị trường Anh}
+\quansat Anh chiếm trên 84\% doanh thu ở từng năm (2010: 85.9\%, 2011: 84.7\%). Năm thị trường ngoài Anh lớn nhất là 2011, chiếm tổng cộng 15.3\% doanh thu.
+\ynghia Doanh thu tập trung vào một thị trường nên rủi ro cao nếu nhu cầu, quy định thương mại hoặc tỷ giá tại Anh biến động.
+\hanhdong Thử nghiệm mở rộng có kiểm soát sang năm thị trường ngoài Anh kể trên, đưa các nhóm sản phẩm bán chạy ở Anh vào chiến dịch tại đó và đo bằng doanh thu và số khách mới theo từng nước.
+
+\section{Doanh thu tập trung ở nhóm Champions}
+\quansat Champions có 1.291 khách (22,06\%) nhưng đóng góp 68,3\% doanh thu của khách có mã. Loyal có 1.406 khách (24,03\%) và đóng góp 15,2\% doanh thu.
+\ynghia Doanh thu phụ thuộc vào một nhóm nhỏ khách mua thường xuyên, gần đây và chi tiêu lớn; mất một phần nhóm này ảnh hưởng đáng kể đến tổng doanh thu.
+\hanhdong Chương trình chăm sóc riêng cho Champions (ưu đãi sớm, chính sách giá theo khối lượng, người phụ trách tài khoản); với Loyal, bán thêm và bán kèm dựa trên luật kết hợp để chuyển một phần lên Champions.
+
+\section{Gần một nửa số khách đã ngừng mua}
+\quansat At Risk (813 khách, recency 366 ngày) và Lost (1.529 khách, recency 457 ngày) gồm 2.342 khách, chiếm 40,02\% số khách có mã, đóng góp 13\% doanh thu lịch sử.
+\ynghia Tỷ lệ lớn khách không phát sinh giao dịch trong hơn một năm, cho thấy khả năng giữ chân còn hạn chế. At Risk từng mua nhiều lần nên đáng đầu tư hơn. Lưu ý ``rời đi'' ở đây chỉ nghĩa là không mua trong thời gian dài.
+\hanhdong Tái kích hoạt phân tầng: ưu đãi cá nhân hóa cho At Risk, kênh chi phí thấp như email hàng loạt cho Lost; đo bằng tỷ lệ khách quay lại sau chiến dịch.
+
+\section{Ưu tiên chăm sóc khách rủi ro cao, giá trị lớn}
+\quansat Mô hình churn (AUC 0.812) xếp 2207 khách vào mức rủi ro cao, tổng chi tiêu lịch sử 1.720.661 GBP, tương đương 10.1\% doanh thu của khách có mã.
+\ynghia Thay vì đối xử như nhau với mọi khách có nguy cơ rời đi, có thể xếp hạng theo xác suất rời bỏ và giá trị lịch sử.
+\hanhdong Dùng danh sách \code{at_risk_vip} làm danh sách ưu tiên cho chăm sóc khách hàng, cập nhật định kỳ qua pipeline; hiệu quả cần kiểm chứng bằng thử nghiệm thực tế.
+
+\section{Một số sản phẩm thường được mua cùng nhau}
+\quansat Trên 36308 hóa đơn từ hai sản phẩm trở lên, FP-Growth tìm được 1117 luật; các luật có lift cao nhất đều lớn hơn 1, ví dụ POPPY'S PLAYHOUSE BEDROOM kéo theo POPPY'S PLAYHOUSE LIVINGROOM với confidence 0.73 và lift 47.3.
+\ynghia Các sản phẩm này đi cùng nhau thường xuyên hơn mức ngẫu nhiên; nếu nhiều cặp là biến thể của một dòng thiết kế thì phù hợp hành vi nhập cả bộ của khách sỉ. Đây là quan hệ đồng xuất hiện, chưa chứng minh việc gợi ý làm tăng doanh số.
+\hanhdong Gom các cặp lift cao thành combo, hiển thị mục thường được mua cùng và thử nghiệm A/B trước khi áp dụng rộng.
+
+\section{Hành vi mua gần đây là tín hiệu dự báo rời bỏ rõ nhất}
+\quansat Đặc trưng quan trọng nhất của mô hình là recency, tiếp theo là frequence và monetary; AUC 0.812, cao hơn rõ rệt mức ngẫu nhiên 0,5.
+\ynghia Đặc trưng về thời điểm và mức độ mua gần đây dự báo tốt hơn đặc trưng tĩnh như quốc gia, phù hợp với kết quả RFM. Đây là quan hệ dự báo chứ không khẳng định nguyên nhân.
+\hanhdong Cảnh báo tự động khi recency của khách vượt ngưỡng phân khúc của họ, chạy lại mô hình định kỳ và theo dõi AUC để biết khi nào cần huấn luyện lại.
+
+\section{Tổng kết chương}
+Chương này đã tổng hợp bảy insight kèm đề xuất hành động. Các đề xuất dựa trên quan hệ quan sát được trong dữ liệu lịch sử và cần được kiểm chứng bằng thử nghiệm thực tế trước khi áp dụng rộng.
+
+% =====================================================================
+\chapter{KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN}
+% =====================================================================
+\section{Kết quả đạt được}
+Đồ án đã xây dựng được quy trình xử lý và phân tích dữ liệu bán hàng hoàn chỉnh trên Databricks: nạp dữ liệu Excel vào Bronze, làm sạch và tách bảng ở Silver, mô hình hóa dạng sao ở Gold, phân tích RFM, cohort và giỏ hàng, huấn luyện mô hình churn, phân cụm và dự đoán chi tiêu, trực quan hóa bằng dashboard ba trang và tự động hóa bằng job có bước kiểm tra chất lượng làm cổng chặn. Các phép đối chiếu số dòng và doanh thu giữa các tầng cho thấy dữ liệu không bị mất hay nhân đôi.
+
+Về kinh doanh, kết quả cho thấy doanh thu mang tính mùa vụ mạnh ở quý 4, phụ thuộc lớn vào thị trường Anh và vào nhóm Champions (22,06\% số khách đóng góp 68,3\% doanh thu của khách có mã), trong khi 40,02\% số khách có mã đã lâu không mua.
+
+\section{Hạn chế}
+\begin{enumerate}
+  \item Dữ liệu từ một cửa hàng ở Anh giai đoạn 2009--2011, không phản ánh hành vi hiện nay; năm 2009 chỉ có tháng 12 và 2011 chưa đủ năm nên chỉ 2010 là năm đủ 12 tháng.
+  \item Doanh thu là doanh thu gộp, chưa trừ hàng trả; doanh thu thuần cần cộng thêm giá trị âm của \code{silver.returns}.
+  \item Khoảng một phần tư số dòng không có mã khách nên bị loại khỏi phân tích khách hàng; kết luận chưa chắc đúng với nhóm này.
+  \item ``Churn'' định nghĩa theo 90 ngày không mua; khách mua theo mùa có thể bị gán nhãn sai.
+  \item Mô hình chỉ huấn luyện trên một mốc $t_0$ và khoảng 5.800 khách nên chỉ số có thể dao động giữa các lần chia dữ liệu.
+  \item Luật kết hợp chỉ phản ánh đồng xuất hiện; các đề xuất hành động chưa được kiểm chứng bằng thử nghiệm.
+  \item Dữ liệu tĩnh nên lịch chạy chỉ mang tính minh họa; Free Edition giới hạn một số tính năng như phân quyền nhiều người dùng.
+  \item Danh sách mã không phải sản phẩm là phán đoán dựa trên khảo sát nên có thể loại nhầm hoặc sót một số mã.
+\end{enumerate}
+
+\section{Hướng phát triển}
+\begin{itemize}
+  \item Nạp dữ liệu tăng dần bằng Auto Loader và kích hoạt job khi có file mới.
+  \item Chuyển sang Spark Declarative Pipelines với kiểm tra chất lượng khai báo bằng \code{EXPECT}.
+  \item Lặp lại mô hình churn với nhiều mốc $t_0$ để kiểm tra tính ổn định, bổ sung đặc trưng theo mùa.
+  \item Đăng ký mô hình lên Unity Catalog và theo dõi suy giảm hiệu năng theo thời gian.
+  \item Kiểm chứng đề xuất bằng thử nghiệm A/B (tái kích hoạt, gợi ý mua kèm).
+  \item Tính doanh thu thuần và phân tích trả hàng sâu hơn.
+\end{itemize}
+
+% =====================================================================
+\begin{thebibliography}{9}
+\addcontentsline{toc}{chapter}{Tài liệu tham khảo}
+\bibitem{uci} D. Chen, \emph{Online Retail II}, UCI Machine Learning Repository, \url{https://archive.ics.uci.edu/dataset/502/online+retail+ii}.
+\bibitem{dbx} Databricks, \emph{Databricks Documentation}, \url{https://docs.databricks.com}.
+\bibitem{medal} Databricks, \emph{Medallion Architecture}, \url{https://docs.databricks.com/aws/en/lakehouse/medallion}.
+\bibitem{fp} J. Han, J. Pei, Y. Yin, Mining frequent patterns without candidate generation, \emph{ACM SIGMOD}, 2000.
+\bibitem{sk} F. Pedregosa et al., Scikit-learn: Machine learning in Python, \emph{Journal of Machine Learning Research}, 12, 2011.
+\bibitem{kim} R. Kimball, M. Ross, \emph{The Data Warehouse Toolkit}, 3rd ed., Wiley, 2013.
+\bibitem{pd} Pandas, \emph{Pandas Documentation}, \url{https://pandas.pydata.org/docs/}.
+\end{thebibliography}
+
+% =====================================================================
+\appendix
+\chapter{DANH SÁCH BẢNG VÀ NOTEBOOK}
+\section{Danh sách bảng dữ liệu}
+\begin{table}[htbp]
+\centering
+\caption{Danh sách bảng theo tầng}\label{tab:pla}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2cm}Y}
+\toprule
+Tầng & Bảng \\
+\midrule
+Bronze & \code{online_retail_raw} \\
+Silver & \code{transactions}, \code{sales}, \code{returns}, \code{excluded} \\
+Gold & \code{dim_product}, \code{dim_customer}, \code{dim_date}, \code{fact_sales}, \code{monthly_revenue}, \code{country_revenue}, \code{product_performance}, \code{sales_by_time}, \code{return_rate_by_product}, \code{customer_rfm}, \code{cohort_retention}, \code{association_rules}, \code{churn_scores}, \code{customer_clusters}, \code{clv_scores} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Danh sách notebook}
+\begin{table}[htbp]
+\centering
+\caption{Danh sách notebook của pipeline}\label{tab:plb}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4cm}Y}
+\toprule
+Notebook & Nội dung \\
+\midrule
+\code{01_bronze} & Nạp Excel vào Bronze \\
+\code{02_silver} & Làm sạch, gắn cờ, tách bảng, ràng buộc \\
+\code{03_gold} & Mô hình dạng sao và bảng tổng hợp \\
+\code{04_analytics} & RFM, cohort, FP-Growth \\
+\code{05_quality_checks} & Kiểm tra chất lượng, cổng chặn \\
+\code{06_ml} & Churn, K-Means, chi tiêu 90 ngày \\
+\bottomrule
+\end{tabularx}
+\end{table}
+\chapter*{LỜI CẢM ƠN}
+\addcontentsline{toc}{chapter}{LỜI CẢM ƠN}
+
+Em xin gửi lời cảm ơn sâu sắc đến thầy Ts.Cao Tấn Bình cùng Trung tâm kinh tế -- kế toán CEA đã tạo điều kiện, hỗ trợ và hướng dẫn em trong quá trình thực hiện đồ án với đề tài \textbf{``Xây dựng quy trình xử lý và phân tích dữ liệu bán hàng, hành vi khách hàng trên nền tảng Databricks''}. Những kiến thức chuyên môn, sự định hướng và những góp ý thiết thực từ thầy đã giúp em hiểu rõ hơn về quy trình xử lý dữ liệu, kỹ thuật xây dựng hệ thống dữ liệu và phương pháp phân tích dữ liệu trên nền tảng Databricks. Qua đó, em có cơ hội củng cố kiến thức đã học, nâng cao kỹ năng thực hành và tiếp cận gần hơn với những yêu cầu thực tế trong lĩnh vực dữ liệu.
+
+Mặc dù đã cố gắng hoàn thiện đồ án với tinh thần nghiêm túc và trách nhiệm, nhưng do kiến thức và kinh nghiệm thực tế còn hạn chế nên bài làm khó tránh khỏi những thiếu sót. Em rất mong nhận được những ý kiến đóng góp và nhận xét từ quý thầy cô cùng Trung tâm để có thể hoàn thiện đồ án tốt hơn và tích lũy thêm kinh nghiệm cho quá trình học tập, làm việc sau này.
+
+\begin{center}
+	\textbf{Em xin chân thành cảm ơn!}
+\end{center}
+\end{document}
