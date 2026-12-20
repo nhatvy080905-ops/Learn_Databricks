@@ -34,14 +34,14 @@ File Excel -> Volume -> Bronze -> Silver -> Gold -> Dashboard / ML
 - Nhóm rủi ro churn cao: 2207 khách, chi tiêu lịch sử 1.720.661 GBP
 - (thêm các insight còn lại và ảnh dashboard)
 
-## 8. Mô hình ML
+## 7. Mô hình ML
 Mốc cutoff cách ngày cuối dữ liệu 90 ngày để tránh rò rỉ dữ liệu. AUC: 0.812.
 
-## 9. Hạn chế
+## 8. Hạn chế
 - Dữ liệu 2009-2011 của một cửa hàng ở Anh
 - Doanh thu là gộp (chưa trừ hàng trả)
 - Dữ liệu tĩnh nên lịch chạy chỉ minh họa quy trình
 - Mô hình huấn luyện trên một mốc thời gian
 
-## 10. Công nghệ
+## 9. Công nghệ
 Databricks (Unity Catalog, Delta Lake, Lakeflow Jobs, AI/BI Dashboard), PySpark, SQL, scikit-learn, MLflow
